@@ -935,8 +935,10 @@ fg::Expected<fg::Asset> fg::Parser::parse(internal::JsonObject& rootJson, Catego
 				break;
 		}
 
-		if (error != Error::None) [[unlikely]]
+		if (error != Error::None) [[unlikely]] {
+			lastGenerationTable = buildResourceGenerationTable(asset);
 			return error;
+		}
 
 #undef KEY_SWITCH_CASE
 	}
@@ -945,12 +947,14 @@ fg::Expected<fg::Asset> fg::Parser::parse(internal::JsonObject& rootJson, Catego
 
 	if (hasBit(options, Options::GenerateMeshIndices)) {
 		if (const auto error = generateMeshIndices(asset); error != Error::None) [[unlikely]] {
+			lastGenerationTable = buildResourceGenerationTable(asset);
 			return error;
 		}
 	}
 
 	glbBuffer = std::monostate {};
 
+	lastGenerationTable = buildResourceGenerationTable(asset);
 	return asset;
 }
 
@@ -1289,6 +1293,7 @@ fg::Error fg::Parser::parseBuffers(internal::JsonArray& buffersJson, Asset& asse
 		if (std::holds_alternative<std::monostate>(buffer.data)) [[unlikely]] {
 			return Error::InvalidGltf;
 		}
+		buffer.loadGeneration = currentLoadGeneration;
 	}
 
 	return Error::None;
@@ -1609,6 +1614,7 @@ fg::Error fg::Parser::parseImages(internal::JsonArray& imagesJson, Asset& asset)
 		if (std::holds_alternative<std::monostate>(image.data)) [[unlikely]] {
 			return Error::InvalidGltf;
 		}
+		image.loadGeneration = currentLoadGeneration;
 	}
 
 	return Error::None;
@@ -2709,6 +2715,8 @@ fg::Expected<fg::Asset> fg::Parser::loadGltfJson(GltfDataGetter& data, fs::path 
 	options = _options;
 	directory = std::move(_directory);
 	glbBuffer = std::monostate();
+	lastGenerationTable = {};
+	++currentLoadGeneration;
 
 #if !defined(__ANDROID__)
 	// If we never have to load the files ourselves, we're fine with the directory being invalid/blank.
@@ -2743,6 +2751,8 @@ fg::Expected<fg::Asset> fg::Parser::loadGltfBinary(GltfDataGetter& data, fs::pat
 	options = _options;
 	directory = std::move(_directory);
 	glbBuffer = std::monostate();
+	lastGenerationTable = {};
+	++currentLoadGeneration;
 
 #if !defined(__ANDROID__)
 	// If we never have to load the files ourselves, we're fine with the directory being invalid/blank.
@@ -2830,6 +2840,39 @@ fg::Expected<fg::Asset> fg::Parser::loadGltfBinary(GltfDataGetter& data, fs::pat
 		return Error::InvalidJson;
 	}
 	return asset;
+}
+
+
+fg::ResourceGenerationTable fg::Parser::buildResourceGenerationTable(const Asset& asset) noexcept {
+	ResourceGenerationTable table;
+
+	table.bufferGenerations.reserve(asset.buffers.size());
+	for (const auto& buffer : asset.buffers) {
+		table.bufferGenerations.emplace_back(buffer.loadGeneration);
+	}
+
+	table.imageGenerations.reserve(asset.images.size());
+	for (const auto& image : asset.images) {
+		table.imageGenerations.emplace_back(image.loadGeneration);
+	}
+
+	// Determine the round number: use the first non-zero generation found.
+	for (auto g : table.bufferGenerations) {
+		if (g != 0) {
+			table.roundNumber = g;
+			break;
+		}
+	}
+	if (table.roundNumber == 0) {
+		for (auto g : table.imageGenerations) {
+			if (g != 0) {
+				table.roundNumber = g;
+				break;
+			}
+		}
+	}
+
+	return table;
 }
 
 void fg::Parser::setBufferAllocationCallback(BufferMapCallback* mapCallback, BufferUnmapCallback* unmapCallback) noexcept {

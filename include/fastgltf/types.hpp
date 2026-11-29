@@ -1654,6 +1654,8 @@ namespace fastgltf {
 	FASTGLTF_EXPORT struct Image {
 		DataSource data;
 
+		std::size_t loadGeneration = 0;
+
 		std::string name;
 	};
 
@@ -1763,6 +1765,8 @@ namespace fastgltf {
 
 		DataSource data;
 
+		std::size_t loadGeneration = 0;
+
 		std::string name;
 	};
 
@@ -1784,6 +1788,35 @@ namespace fastgltf {
 	};
 
 	FASTGLTF_EXPORT class Parser;
+
+
+	/**
+	 * Snapshot of loadGeneration values for buffers and images in an Asset.
+	 * Used to verify that all resources originate from the same loading round
+	 * and to compare resource generations between failed and retry rounds.
+	 */
+	FASTGLTF_EXPORT struct ResourceGenerationTable {
+		std::vector<std::size_t> bufferGenerations;
+		std::vector<std::size_t> imageGenerations;
+		std::size_t roundNumber = 0;
+
+		[[nodiscard]] bool allSameRound() const noexcept {
+			if (roundNumber == 0) return false;
+			for (auto g : bufferGenerations)
+				if (g != 0 && g != roundNumber) return false;
+			for (auto g : imageGenerations)
+				if (g != 0 && g != roundNumber) return false;
+			return true;
+		}
+
+		[[nodiscard]] bool hasAnyFailed() const noexcept {
+			for (auto g : bufferGenerations)
+				if (g == 0) return true;
+			for (auto g : imageGenerations)
+				if (g == 0) return true;
+			return false;
+		}
+	};
 
 	FASTGLTF_EXPORT class Asset {
 		friend class Parser;

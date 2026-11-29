@@ -677,6 +677,8 @@ namespace fastgltf {
 		DataSource glbBuffer;
 		std::filesystem::path directory;
 		Options options = Options::None;
+		std::size_t currentLoadGeneration = 0;
+		ResourceGenerationTable lastGenerationTable;
 
 		static void fillCategories(Category& inputCategories) noexcept;
 
@@ -769,6 +771,26 @@ namespace fastgltf {
 		void setExtrasParseCallback(ExtrasParseCallback* extrasCallback) noexcept;
 
 		void setUserPointer(void* pointer) noexcept;
+
+		/**
+		 * Returns the current load generation counter. This increments on each loadGltf* call.
+		 * Resources (buffers, images) loaded in the same round share the same generation.
+		 */
+		[[nodiscard]] std::size_t getCurrentLoadGeneration() const noexcept { return currentLoadGeneration; }
+
+		/**
+		 * Builds a ResourceGenerationTable from the given Asset, capturing the loadGeneration
+		 * of every buffer and image. Useful for comparing resource generations between
+		 * failed and retry rounds.
+		 */
+		[[nodiscard]] static ResourceGenerationTable buildResourceGenerationTable(const Asset& asset) noexcept;
+
+		/**
+		 * Returns the ResourceGenerationTable captured from the most recent parse attempt,
+		 * even if that attempt failed. This allows comparing resource generations between
+		 * failed and retry rounds.
+		 */
+		[[nodiscard]] const ResourceGenerationTable& getLastResourceGenerationTable() const noexcept { return lastGenerationTable; }
 	};
 } // namespace fastgltf
 
