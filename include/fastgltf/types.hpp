@@ -36,6 +36,7 @@
 
 // Utils header already includes some headers, which we'll try and avoid including twice.
 #include <fastgltf/util.hpp>
+#include <fastgltf/error.hpp>
 #include <fastgltf/crc32.hpp>
 #include <fastgltf/math.hpp>
 #include <fastgltf/uri.hpp>
@@ -1814,6 +1815,12 @@ namespace fastgltf {
 		std::vector<Texture> textures;
 
 		std::vector<std::string> materialVariants;
+
+		// Tracks the categories originally requested by the caller.
+		Category requestedCategories = Category::None;
+
+		// Per-category errors that occurred during parsing, allowing partial success.
+		std::vector<std::pair<Category, Error>> categoryParseErrors;
 
 		// Keeps tracked of categories that were actually parsed.
 		Category availableCategories = Category::None;

@@ -682,6 +682,50 @@ void fg::Parser::fillCategories(Category& inputCategories) noexcept {
 		inputCategories |= Category::Buffers;
 }
 
+static fg::Category computeAvailableCategories(fg::Category successfullyParsed) noexcept {
+	// Compute the full transitive dependency closure for a single category.
+	// Uses the same dependency rules as fillCategories.
+	auto fullClosure = [](fg::Category cat) noexcept -> fg::Category {
+		auto result = cat;
+		fg::Category prev;
+		do {
+			prev = result;
+			if (hasBit(result, fg::Category::Scenes))
+				result |= fg::Category::Nodes;
+			if (hasBit(result, fg::Category::Nodes))
+				result |= fg::Category::Cameras | fg::Category::Meshes | fg::Category::Skins;
+			if (hasBit(result, fg::Category::Skins))
+				result |= fg::Category::Accessors | fg::Category::Nodes | fg::Category::Cameras | fg::Category::Meshes | fg::Category::Skins;
+			if (hasBit(result, fg::Category::Meshes))
+				result |= fg::Category::Accessors | fg::Category::Materials;
+			if (hasBit(result, fg::Category::Materials))
+				result |= fg::Category::Textures;
+			if (hasBit(result, fg::Category::Animations))
+				result |= fg::Category::Accessors;
+			if (hasBit(result, fg::Category::Textures))
+				result |= fg::Category::Images | fg::Category::Samplers;
+			if (hasBit(result, fg::Category::Images) || hasBit(result, fg::Category::Accessors))
+				result |= fg::Category::BufferViews;
+			if (hasBit(result, fg::Category::BufferViews))
+				result |= fg::Category::Buffers;
+		} while (result != prev);
+		return result;
+	};
+
+	fg::Category available = fg::Category::None;
+	// Walk all category bits. A category is available only if its full
+	// transitive dependency closure is fully contained in successfullyParsed.
+	for (std::uint32_t i = 0; i < 32; ++i) {
+		auto bit = static_cast<fg::Category>(1u << i);
+		if (!hasBit(successfullyParsed, bit))
+			continue;
+		auto closure = fullClosure(bit);
+		if ((closure & successfullyParsed) == closure)
+			available |= bit;
+	}
+	return available;
+}
+
 namespace fastgltf {
 	template<typename T>
 	static void writeIndices(static_vector<std::byte>& generatedIndices) {
@@ -856,7 +900,9 @@ fg::Expected<fg::Asset> fg::Parser::parse(internal::JsonObject& rootJson, Catego
 	if (root.reset().error() != SUCCESS) [[unlikely]]
 		return Error::InvalidJson;
 
-	auto readCategories = Category::None;
+	auto encounteredCategories = Category::None;
+	auto successfullyParsedCategories = Category::None;
+	small_vector<std::pair<Category, Error>, 4> categoryErrors;
 	for (auto object : root) {
 		std::string_view key;
 		if (object.escaped_key().get(key) != SUCCESS) [[unlikely]]
@@ -897,11 +943,17 @@ fg::Expected<fg::Asset> fg::Parser::parse(internal::JsonObject& rootJson, Catego
 		}
 
 #define KEY_SWITCH_CASE(name, id) case force_consteval<crc32c(FASTGLTF_QUOTE(id))>:               \
-				if (hasBit(readCategories, Category::name))                                       \
+				if (hasBit(encounteredCategories, Category::name))                                \
 					return Error::InvalidGltf;                                                    \
-				if (hasBit(categories, Category::name))                                           \
-					error = parse##name(array, asset);                                            \
-				readCategories |= Category::name;                                                 \
+				encounteredCategories |= Category::name;                                           \
+				if (hasBit(categories, Category::name)) {                                          \
+					auto catErr = parse##name(array, asset);                                       \
+					if (catErr != Error::None) {                                                   \
+						categoryErrors.emplace_back(Category::name, catErr);                       \
+					} else {                                                                       \
+						successfullyParsedCategories |= Category::name;                            \
+					}                                                                              \
+				}                                                                                  \
 				break;
 
 		auto error = Error::None;
@@ -935,13 +987,24 @@ fg::Expected<fg::Asset> fg::Parser::parse(internal::JsonObject& rootJson, Catego
 				break;
 		}
 
-		if (error != Error::None) [[unlikely]]
+		if (error != Error::None) [[unlikely]] {
+			// extensionsUsed parse errors are not category-specific; treat as fatal.
 			return error;
+		}
 
 #undef KEY_SWITCH_CASE
 	}
 
-	asset.availableCategories = readCategories;
+	// Categories that were requested but not encountered in the JSON are vacuously
+	// successful (e.g. a glTF without a "materials" key is perfectly valid).
+	successfullyParsedCategories |= (categories & ~encounteredCategories);
+
+	// Compute available categories: only those whose full dependency closure
+	// was also successfully parsed.
+	asset.availableCategories = computeAvailableCategories(successfullyParsedCategories);
+	asset.requestedCategories = categories;
+	asset.categoryParseErrors = std::vector<std::pair<Category, Error>>(
+		categoryErrors.begin(), categoryErrors.end());
 
 	if (hasBit(options, Options::GenerateMeshIndices)) {
 		if (const auto error = generateMeshIndices(asset); error != Error::None) [[unlikely]] {
