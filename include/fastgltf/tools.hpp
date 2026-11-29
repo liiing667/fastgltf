@@ -630,6 +630,14 @@ public:
 			}
 		}
 
+		if (!accessor->accessor.bufferViewIndex.has_value()) {
+			if constexpr (std::is_aggregate_v<ElementType>) {
+				return ElementType{};
+			} else {
+				return ElementType();
+			}
+		}
+
 		return internal::getAccessorElementAt<ElementType>(accessor->componentType,
 														   &accessor->bufferBytes[idx * accessor->stride],
 														   accessor->accessor.normalized);
@@ -664,24 +672,29 @@ public:
 		assert(accessor.type == ElementTraits<ElementType>::type && "The destination type needs to have the same AccessorType as the accessor.");
 		componentType = accessor.componentType;
 
-		const auto& view = asset.bufferViews[*accessor.bufferViewIndex];
-		stride = view.byteStride ? *view.byteStride : getElementByteSize(accessor.type, accessor.componentType);
-
-		bufferBytes = adapter(asset, *accessor.bufferViewIndex).subspan(accessor.byteOffset);
+		if (accessor.bufferViewIndex.has_value()) {
+			const auto& view = asset.bufferViews[*accessor.bufferViewIndex];
+			stride = view.byteStride ? *view.byteStride : getElementByteSize(accessor.type, accessor.componentType);
+			bufferBytes = adapter(asset, *accessor.bufferViewIndex).subspan(accessor.byteOffset);
+		} else {
+			stride = 0;
+			bufferBytes = {};
+		}
 
 		if (accessor.sparse.has_value()) {
-			indicesBytes = adapter(asset, accessor.sparse->indicesBufferView).subspan(accessor.sparse->indicesByteOffset);
+			const auto& sparse = *accessor.sparse;
+			indicesBytes = adapter(asset, sparse.indicesBufferView).subspan(sparse.indicesByteOffset);
 
-			indexStride = getElementByteSize(AccessorType::Scalar, accessor.sparse->indexComponentType);
+			indexStride = getElementByteSize(AccessorType::Scalar, sparse.indexComponentType);
 
-			valuesBytes = adapter(asset, accessor.sparse->valuesBufferView).subspan(accessor.sparse->valuesByteOffset);
+			valuesBytes = adapter(asset, sparse.valuesBufferView).subspan(sparse.valuesByteOffset);
 
 			// "The index of the bufferView with sparse values. The referenced buffer view MUST NOT
 			// have its target or byteStride properties defined."
 			valueStride = getElementByteSize(accessor.type, accessor.componentType);
 
-			indexComponentType = accessor.sparse->indexComponentType;
-			sparseCount = accessor.sparse->count;
+			indexComponentType = sparse.indexComponentType;
+			sparseCount = sparse.count;
 		}
 	}
 
