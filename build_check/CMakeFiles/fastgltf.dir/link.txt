@@ -1,0 +1,2 @@
+/usr/bin/ar qc libfastgltf.a CMakeFiles/fastgltf.dir/src/base64.cpp.o CMakeFiles/fastgltf.dir/src/crc32.cpp.o CMakeFiles/fastgltf.dir/src/exporter.cpp.o CMakeFiles/fastgltf.dir/src/io.cpp.o CMakeFiles/fastgltf.dir/src/parser.cpp.o CMakeFiles/fastgltf.dir/src/uri.cpp.o CMakeFiles/fastgltf.dir/src/validate.cpp.o
+/usr/bin/ranlib libfastgltf.a

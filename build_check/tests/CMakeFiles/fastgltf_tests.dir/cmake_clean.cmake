@@ -1,0 +1,42 @@
+file(REMOVE_RECURSE
+  "CMakeFiles/fastgltf_tests.dir/link.d"
+  "CMakeFiles/fastgltf_tests.dir/accessor_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/accessor_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/base64_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/base64_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/basic_test.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/basic_test.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/benchmarks.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/benchmarks.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/box_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/box_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/expected_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/expected_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/extension_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/extension_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/glb_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/glb_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/main.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/main.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/math_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/math_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/optional_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/optional_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/uri_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/uri_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/util_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/util_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/vector_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/vector_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/version_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/version_tests.cpp.o.d"
+  "CMakeFiles/fastgltf_tests.dir/write_tests.cpp.o"
+  "CMakeFiles/fastgltf_tests.dir/write_tests.cpp.o.d"
+  "fastgltf_tests"
+  "fastgltf_tests.pdb"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang CXX)
+  include(CMakeFiles/fastgltf_tests.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

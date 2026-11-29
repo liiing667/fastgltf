@@ -1,0 +1,2 @@
+/usr/bin/ar qc libfastgltf_simdutf.a CMakeFiles/fastgltf_simdutf.dir/simdutf/simdutf.cpp.o
+/usr/bin/ranlib libfastgltf_simdutf.a

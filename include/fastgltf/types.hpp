@@ -28,6 +28,7 @@
 #define FASTGLTF_TYPES_HPP
 
 #if !defined(FASTGLTF_MODULE)
+#include <algorithm>
 #include <cassert>
 #include <span>
 #include <string>
@@ -1320,6 +1321,54 @@ namespace fastgltf {
 		[[nodiscard]] auto findTargetAttribute(const std::size_t targetIndex, const std::string_view name) const noexcept FASTGLTF_LIFETIMEBOUND {
 			return internal::findByName(targets[targetIndex], name);
 		}
+
+		/**
+		 * Returns the effective material index for a given material variant.
+		 * If a mapping exists for the variant, its materialIndex is returned;
+		 * otherwise falls back to the primitive's default materialIndex.
+		 */
+		[[nodiscard]] optional<std::size_t> getMaterialForVariant(std::size_t variantIndex) const noexcept {
+			for (const auto& mapping : mappings) {
+				if (mapping.variantIndex == variantIndex) {
+					return mapping.materialIndex;
+				}
+			}
+			return materialIndex;
+		}
+
+		/**
+		 * Sets or updates the material index for a given variant.
+		 * If a mapping for this variant already exists, its materialIndex is updated;
+		 * otherwise a new mapping is appended.
+		 */
+		void setMaterialForVariant(std::size_t variantIndex, std::size_t newMaterialIndex) noexcept {
+			for (auto& mapping : mappings) {
+				if (mapping.variantIndex == variantIndex) {
+					mapping.materialIndex = newMaterialIndex;
+					return;
+				}
+			}
+			mappings.emplace_back(MaterialMapping {
+				.variantIndex = variantIndex,
+				.materialIndex = newMaterialIndex,
+			});
+		}
+
+		/**
+		 * Applies a remapping function to all material indices in this primitive,
+		 * including both the default materialIndex and every entry in the variant
+		 * mappings table. Use this after loading to translate material indices
+		 * so that variant mappings stay consistent with the default material.
+		 */
+		template <typename F>
+		void remapMaterials(F&& mapper) {
+			if (materialIndex.has_value()) {
+				materialIndex = mapper(*materialIndex);
+			}
+			for (auto& mapping : mappings) {
+				mapping.materialIndex = mapper(mapping.materialIndex);
+			}
+		}
 	};
 
 	FASTGLTF_EXPORT struct Mesh {
@@ -1329,6 +1378,59 @@ namespace fastgltf {
 
 		std::string name;
 	};
+
+	/**
+	 * A single row in the variant-material cross-reference table.
+	 * For a given variant index, lists the effective material index of each
+	 * primitive in the mesh (using getMaterialForVariant).
+	 */
+	FASTGLTF_EXPORT struct VariantMaterialEntry {
+		std::size_t variantIndex;
+		std::vector<optional<std::size_t>> primitiveMaterials;
+	};
+
+	/**
+	 * Builds a cross-reference table that, for every distinct variant index
+	 * appearing across all primitives of the mesh, shows the effective
+	 * material index of each primitive in that variant.
+	 *
+	 * The returned vector is sorted by variantIndex. Primitive materials
+	 * are listed in mesh primitive order.
+	 */
+	[[nodiscard]] inline std::vector<VariantMaterialEntry> buildVariantMaterialTable(const Mesh& mesh) {
+		std::vector<VariantMaterialEntry> table;
+		for (std::size_t pi = 0; pi < mesh.primitives.size(); ++pi) {
+			const auto& prim = mesh.primitives[pi];
+			for (const auto& mapping : prim.mappings) {
+				auto it = std::find_if(table.begin(), table.end(), [&](const auto& e) {
+					return e.variantIndex == mapping.variantIndex;
+				});
+				if (it == table.end()) {
+					auto& entry = table.emplace_back();
+					entry.variantIndex = mapping.variantIndex;
+					entry.primitiveMaterials.resize(mesh.primitives.size());
+					entry.primitiveMaterials[pi] = mapping.materialIndex;
+				} else {
+					if (it->primitiveMaterials.size() != mesh.primitives.size()) {
+						it->primitiveMaterials.resize(mesh.primitives.size());
+					}
+					it->primitiveMaterials[pi] = mapping.materialIndex;
+				}
+			}
+		}
+		// Fill in missing cells with each primitive's default materialIndex
+		for (auto& entry : table) {
+			for (std::size_t pi = 0; pi < mesh.primitives.size(); ++pi) {
+				if (!entry.primitiveMaterials[pi].has_value()) {
+					entry.primitiveMaterials[pi] = mesh.primitives[pi].materialIndex;
+				}
+			}
+		}
+		std::sort(table.begin(), table.end(), [](const auto& a, const auto& b) {
+			return a.variantIndex < b.variantIndex;
+		});
+		return table;
+	}
 
 	/**
 	 * Texture transform information as per KHR_texture_transform.
